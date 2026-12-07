@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["fastcore>=1.7"]
+dev = ["fastcore>=1.7", "ipython"]
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/baocd"
@@ -38,3 +38,4 @@ include = ["baocd"]
 [tool.nbdev]
 nbs_path = "nbs"
 lib_path = "baocd"
+test_use_ipython = true
