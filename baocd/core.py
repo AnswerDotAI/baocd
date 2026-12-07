@@ -1,4 +1,4 @@
-"""AoC token cache, puzzle operations (`input_data`, `examples`, `title`, `answer`, `submit_answer`), and `Puzzle` interface.
+"""AoC token cache, puzzle operations (`input_data`, `examples`, `title`, `desc`, `answer`, `submit_answer`), and `Puzzle` interface.
 
 Docs: https://AnswerDotAI.github.io/baocd/core.html.md"""
 
@@ -6,8 +6,8 @@ Docs: https://AnswerDotAI.github.io/baocd/core.html.md"""
 
 # %% auto #0
 __all__ = ['AOCD_DATA_DIR', 'AOCD_CONFIG_DIR', 'EST_OFFSET', 'NON_ANSWER', 'is_final_day', 'default_token', 'get_owner',
-           'user_id', 'puzzle_url', 'puzzle_paths', 'raw_input_data', 'puzzle_prose', 'puzzle_title', 'puzzle_examples',
-           'puzzle_answer', 'submit_results', 'submit_answer', 'Puzzle']
+           'user_id', 'puzzle_url', 'puzzle_paths', 'raw_input_data', 'puzzle_prose', 'puzzle_title', 'puzzle_desc',
+           'puzzle_examples', 'puzzle_answer', 'submit_results', 'submit_answer', 'Puzzle']
 
 # %% ../nbs/01_core.ipynb #9eca0c72
 import webbrowser
@@ -42,6 +42,14 @@ _norm_social = atop(
     (Array("Link to ")|catenate).undo,
 )
 _now_iso = atop(dict(pattern="%Y-%m-%d %H:%M:%S-05:00", zone=EST_OFFSET)|date.undo, time)
+_DESC_OPEN = Array('<style>.aoc h2{font-weight:700;font-size:1.15em;margin:.75em 0 .4em}.aoc p,.aoc ul,.aoc pre{margin:.5em 0}.aoc ul{list-style:disc;padding-left:1.5em}.aoc em{font-style:italic;font-weight:600}</style><div class="aoc">')
+_parse_desc = atop(
+    Array("text/html")|mime,
+    catenate|Array("</div>"),
+    _DESC_OPEN|catenate,
+    enlist,
+    (r|r'(?s)<article class="day-desc">.*?</article>')["text"],
+)
 
 # %% ../nbs/01_core.ipynb #a422a5c0
 def _is_non_answer(val):
@@ -174,6 +182,14 @@ def puzzle_title(year, day, token):
     try: return (catenate|Array(" ---")).undo(catenate.undo(Array(f"--- Day {int(day)}: "), h2s[0]))
     except BplError: raise AocdError(f"unexpected h2 text: {pystr(h2s[0])}")
 
+# %% ../nbs/01_core.ipynb #b6c4d812
+def puzzle_desc(year, day, token):
+    "Fetch puzzle page from `puzzle_url` and render its `<article class=\"day-desc\">` HTML via `•mime`."
+    url = puzzle_url(year, day)
+    resp = http_get(url, token=token)
+    if int(resp.status) != 200: raise AocdError(f"HTTP {int(resp.status)} at {pystr(url)}")
+    return _parse_desc(resp.body)
+
 # %% ../nbs/01_core.ipynb #4e5f3148
 def puzzle_examples(year, day, token):
     "Extract puzzle example(s) via pure-BPL `•r` with pre-split BasedPL line `Array` `input_data`."
@@ -271,7 +287,7 @@ def submit_answer(year, day, value, part=None, token=None, reopen=True, quiet=Fa
 
 # %% ../nbs/01_core.ipynb #3ba4ec90
 class Puzzle:
-    "Thin lazy-property facade for an Advent of Code puzzle (`input_data`, `examples`, `title`, `submit`)."
+    "Thin lazy-property facade for an Advent of Code puzzle (`input_data`, `examples`, `title`, `desc`, `submit`)."
     def __init__(self, year, day, token=None):
         self.year, self.day = int(year), int(day)
         self.token = default_token() if token is None else bstr(token)
@@ -285,6 +301,8 @@ class Puzzle:
     def input_data(self): return bsplit_lines(self.raw_input_data)
     @cached_property
     def title(self): return puzzle_title(self.year, self.day, self.token)
+    @property
+    def desc(self): return puzzle_desc(self.year, self.day, self.token)
     @property
     def examples(self): return puzzle_examples(self.year, self.day, self.token)
     @property
