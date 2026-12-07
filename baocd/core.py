@@ -43,13 +43,13 @@ _norm_social = atop(
 )
 _now_iso = atop(dict(pattern="%Y-%m-%d %H:%M:%S-05:00", zone=EST_OFFSET)|date.undo, time)
 _DESC_OPEN = Array('<style>.aoc h2{font-weight:700;font-size:1.15em;margin:.75em 0 .4em}.aoc p,.aoc ul,.aoc pre{margin:.5em 0}.aoc ul{list-style:disc;padding-left:1.5em}.aoc em{font-style:italic;font-weight:600}</style><div class="aoc">')
-_parse_desc = atop(
-    Array("text/html")|mime,
-    catenate|Array("</div>"),
-    _DESC_OPEN|catenate,
-    enlist,
-    (r|r'(?s)<article class="day-desc">.*?</article>')["text"],
-)
+_desc_arts = (r|r'(?s)<article class="day-desc">.*?</article>')["text"]
+_pick_desc = same_left.agenda(Array([
+    atop(enlist, same),
+    atop(0|pick.axis(Array(fill=Array(""))), same),
+    atop(1|pick.axis(Array(fill=Array("<p>Part 2 not unlocked yet.</p>"))), same),
+]))
+_parse_desc = atop(Array("text/html")|mime, catenate|Array("</div>"), _DESC_OPEN|catenate, _pick_desc.after(_desc_arts))
 
 # %% ../nbs/01_core.ipynb #a422a5c0
 def _is_non_answer(val):
@@ -183,12 +183,19 @@ def puzzle_title(year, day, token):
     except BplError: raise AocdError(f"unexpected h2 text: {pystr(h2s[0])}")
 
 # %% ../nbs/01_core.ipynb #b6c4d812
-def puzzle_desc(year, day, token):
+def _part_idx(part):
+    if part is None: return 0
+    p = _norm_part(bstr(part))
+    if len(p) == 1 and (i := int(index_of(Array("0ab"), p)[0])) < 3: return i
+    raise AocdError('part must be 1, 2, "a", "b", or None')
+
+def puzzle_desc(year, day, token, part=None):
     "Fetch puzzle page from `puzzle_url` and render its `<article class=\"day-desc\">` HTML via `•mime`."
+    idx = _part_idx(part)
     url = puzzle_url(year, day)
     resp = http_get(url, token=token)
     if int(resp.status) != 200: raise AocdError(f"HTTP {int(resp.status)} at {pystr(url)}")
-    return _parse_desc(resp.body)
+    return _parse_desc(idx, resp.body)
 
 # %% ../nbs/01_core.ipynb #4e5f3148
 def puzzle_examples(year, day, token):
@@ -302,8 +309,6 @@ class Puzzle:
     @cached_property
     def title(self): return puzzle_title(self.year, self.day, self.token)
     @property
-    def desc(self): return puzzle_desc(self.year, self.day, self.token)
-    @property
     def examples(self): return puzzle_examples(self.year, self.day, self.token)
     @property
     def example(self): return self.examples[0].input_data if self.examples else json("[]")
@@ -323,6 +328,10 @@ class Puzzle:
     def answered_a(self): return bool(puzzle_answer(self.year, self.day, "a", self.token) is not None)
     @property
     def answered_b(self): return bool(puzzle_answer(self.year, self.day, "b", self.token) is not None)
+
+    def desc(self, part=None):
+        "Fetch and render puzzle description HTML (`part`: None for all, 1/'a' for part 1, 2/'b' for part 2)."
+        return puzzle_desc(self.year, self.day, self.token, part=part)
 
     def submit(self, answer, part=None, reopen=True, quiet=False):
         "Submit `answer` for this puzzle (auto-detecting part a/b when `part` is None)."

@@ -27,7 +27,7 @@ from baocd import get_puzzle
 p = get_puzzle(day=1, year=2026)
 lines = p.input_data
 ex = p.example
-p.desc
+p.desc()   # or p.desc(1) / p.desc(2)
 ```
 
 ### Submit
